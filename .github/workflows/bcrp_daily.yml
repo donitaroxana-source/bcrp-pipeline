@@ -1,0 +1,43 @@
+name: BCRP Daily Pipeline
+
+on:
+  schedule:
+    # Corre cada día a las 6:00 AM hora Lima (UTC-5 → 11:00 UTC)
+    - cron: "0 11 * * 1-5"   # Lunes a Viernes
+
+  # También permite correrlo manualmente desde GitHub
+  workflow_dispatch:
+    inputs:
+      desde:
+        description: "Fecha inicio (ej: 2024-1)"
+        required: false
+        default: ""
+
+jobs:
+  fetch-and-store:
+    name: Fetch BCRP → Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run pipeline
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python scripts/bcrp_fetch.py
+
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "::error::El pipeline BCRP falló. Revisar logs."
